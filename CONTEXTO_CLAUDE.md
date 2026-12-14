@@ -66,6 +66,22 @@ En `/agregar`, a la derecha del buscador va el filtro ★ "Destacados" (recordad
 
 `/meta`: en "Tus datos", debajo del peso, el campo opcional "Peso meta (kg)" (texto con `inputMode="decimal"`, acepta coma, 30–250 o vacío = null) con la ayuda "Opcional. Tu rango saludable es 53.5–72 kg." calculada en vivo con la talla del formulario. Entra en la detección de cambios; `saveMeta` lo guarda en `profiles.weight_goal_kg` y revalida `/progreso`.
 
+## Plan semanal de entrenos (calorías cicladas)
+
+Los días de entreno comen D kcal más que los de descanso y el **promedio semanal es la meta M** de `computeGoals`. No hay "tipos de día" ni calendario de competencias: solo entreno/descanso.
+
+**Datos:** `profiles.train_kcal_diff` (D, 0–800 de 50 en 50, default 400) y `training_weeks(user_id, week_start = lunes, days boolean[7] lun..dom, locked_kcal jsonb {"YYYY-MM-DD": kcal}, updated_at)`, pk `(user_id, week_start)`, RLS solo lo propio. Semana = lunes a domingo con fechas de Lima. Una semana sin fila usa los `days` de la semana anterior más reciente con fila (sin congelados, sin guardar nada); si no hay ninguna, todo descanso.
+
+**Cálculo** (`src/lib/weekPlan.ts`, puro): `planWeek(M, D, semana)` → B = 7·M − Σ congelados; entre los k días libres con m de entreno, R = (B − m·D)/k y E = R + D (sin congelados equivale a R = M − n·D/7); cada meta redondeada a 10; un día congelado usa su valor. `goalsForDate(fecha, goals, D, semana)` → `{kcal, protein, carbs, fat, isTraining}`: proteína y grasa fijas (g/kg × peso), carbos = el resto. `resolveWeek`, `weekStartOf`, `weekDates`, `weekRangeLabel` ("14 – 20 dic"), `freezePast`.
+
+**Congelar lo pasado:** los días < hoy no se alternan (atenuados). Antes de guardar un cambio de días en una semana ya empezada, o un cambio de D (semana actual), `freezePast` calcula con el plan ANTERIOR y la meta GUARDADA los días pasados aún sin congelar y los agrega a `locked_kcal`. Cambiar el perfil (peso, actividad, ritmo) NO congela nada.
+
+**Código:** `useTrainingWeeks` (`src/lib/useTrainingWeeks.ts`): optimista, guarda en cola y en orden; si falla vuelve a lo último guardado y avisa. Actions `saveTrainingWeek` (upsert) y `saveTrainDiff(diff, semanaCongelada|null)` (primero la semana, luego el perfil); ambas revalidan `/`. Cargas en `src/lib/profile.ts`: `loadTrainingWeeks` (todas, para /meta) y `loadTrainingWeekFor` (la fila de esa semana o la anterior, para Hoy).
+
+**/meta:** tarjeta oscura "Tu meta diaria · promedio" con la fila "Descanso 1,880 · Entreno 2,280" (semana actual). Debajo, `src/app/meta/WeekCard.tsx` (`id="semana"`): "‹ 14 – 20 dic ›" (desde la primera semana guardada hasta 4 semanas adelante; las pasadas en solo lectura), grilla de 7 celdas (entreno `bg-train` #1F6B4A con texto blanco, hoy con contorno fino), stepper "Diferencia +400 kcal" y "Descanso bajo tu metabolismo basal" en ámbar si R < TMB. La grilla se muestra con la meta del formulario en vivo; el congelado usa la guardada. Con `/meta#semana` baja a la tarjeta y la resalta con borde ámbar 1.5 s. La columna izquierda ya no es sticky en laptop.
+
+**Hoy:** la tarjeta resumen usa `goalsForDate` del día visto (también días pasados). Arriba a la derecha, pastilla "Entreno" (Dumbbell, `bg-acc-soft text-acc`) o "Descanso" (Moon, `bg-track text-muted`) + chevron → `/meta#semana`.
+
 ## Archivos clave
 
 - `src/components/BottomSheet.tsx` — copiado tal cual de Mis Gastos.

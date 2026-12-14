@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Check, Pencil, Trash2, Utensils } from 'lucide-react'
+import { Check, ChevronRight, Dumbbell, Moon, Pencil, Trash2, Utensils } from 'lucide-react'
 import Toast, { useToast } from '@/components/Toast'
 import FavoriteStar from '@/components/FavoriteStar'
 import { useFabAction } from '@/lib/fab'
 import { quantityLabel, round1 } from '@/lib/foods'
-import type { Goals } from '@/lib/metas'
+import type { DayGoals } from '@/lib/weekPlan'
 import {
   MEALS,
   MEAL_LABEL,
@@ -31,6 +31,7 @@ export default function HoyView({
   initialLogs,
   loadError,
   goals,
+  isTraining,
   defaultMeal,
   initialOpenId = null,
 }: {
@@ -38,7 +39,9 @@ export default function HoyView({
   isToday: boolean
   initialLogs: FoodLog[]
   loadError: boolean
-  goals: Goals | null
+  /** Meta de ESTE día (plan semanal). */
+  goals: DayGoals | null
+  isTraining: boolean
   defaultMeal: Meal
   /** ?open= al volver de /comida: esa fila arranca desplegada. */
   initialOpenId?: string | null
@@ -110,12 +113,24 @@ export default function HoyView({
         {/* Resumen + chips: izquierda y sticky desde 900px */}
         <div className="flex min-w-0 flex-col gap-3.5 min-[900px]:sticky min-[900px]:top-[90px]">
           <section className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4">
-            <div className="flex items-baseline justify-between gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[13px] font-semibold text-muted">
+                {isToday ? 'Comido hoy' : 'Comido este día'}
+              </p>
+              <Link
+                href="/meta#semana"
+                className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full pr-1.5 pl-2.5 text-xs font-semibold ${
+                  isTraining ? 'bg-acc-soft text-acc' : 'bg-track text-muted'
+                }`}
+              >
+                {isTraining ? <Dumbbell size={14} /> : <Moon size={14} />}
+                {isTraining ? 'Entreno' : 'Descanso'}
+                <ChevronRight size={13} className="opacity-70" />
+              </Link>
+            </div>
+            <div className="-mt-1.5 flex items-end justify-between gap-2">
               <div>
-                <p className="text-[13px] font-semibold text-muted">
-                  {isToday ? 'Comido hoy' : 'Comido este día'}
-                </p>
-                <p className="num mt-0.5 text-[34px] leading-none">
+                <p className="num text-[34px] leading-none">
                   {fmt(totals.eaten)}{' '}
                   <span className="text-base font-medium text-muted">
                     {goals ? `/ ${fmt(goal)} kcal` : 'kcal'}
@@ -126,7 +141,7 @@ export default function HoyView({
                 {goals ? (
                   <>
                     <p className="text-[13px] font-semibold text-muted">Te quedan</p>
-                    <p className={`num mt-0.5 text-2xl ${over ? 'text-danger' : 'text-acc'}`}>
+                    <p className={`num mt-0.5 text-2xl leading-none ${over ? 'text-danger' : 'text-acc'}`}>
                       {fmt(goal - totals.eaten)}
                     </p>
                   </>
@@ -159,9 +174,9 @@ export default function HoyView({
             <div className="grid grid-cols-3 gap-3">
               {(
                 [
-                  ['Proteína', totals.p, goals?.proteinG, 'bg-prot'],
-                  ['Carbos', totals.c, goals?.carbsG, 'bg-carb'],
-                  ['Grasa', totals.g, goals?.fatG, 'bg-fat'],
+                  ['Proteína', totals.p, goals?.protein, 'bg-prot'],
+                  ['Carbos', totals.c, goals?.carbs, 'bg-carb'],
+                  ['Grasa', totals.g, goals?.fat, 'bg-fat'],
                 ] as const
               ).map(([label, value, target, color]) => (
                 <div key={label} className="flex min-w-0 flex-col gap-1.5">

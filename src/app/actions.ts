@@ -537,3 +537,96 @@ export async function deleteMeasurement(id: string): Promise<{ error: string } |
   revalidateMeasurements()
   return { ok: true }
 }
+
+// ---------- Plan semanal de entrenos ----------
+// El cliente es optimista y manda la semana completa (días + congelados ya
+// calculados). Revalida Hoy, que usa la meta del día.
+
+export type TrainingWeekInput = { weekStart: string; days: boolean[]; lockedKcal: Record<string, number> }
+
+const ERR_GUARDAR = 'No se pudo guardar. Inténtalo de nuevo.'
+
+function validWeekInput(w: TrainingWeekInput): boolean {
+  if (!isIsoDate(w.weekStart) || new Date(`${w.weekStart}T00:00:00Z`).getUTCDay() !== 1) return false
+  if (!Array.isArray(w.days) || w.days.length !== 7 || !w.days.every((d) => typeof d === 'boolean')) {
+    return false
+  }
+  return Object.entries(w.lockedKcal ?? {}).every(
+    ([k, v]) => isIsoDate(k) && Number.isInteger(v) && v >= 0 && v <= 20000
+  )
+}
+
+async function upsertWeek(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  w: TrainingWeekInput
+) {
+  return supabase.from('training_weeks').upsert(
+    {
+      user_id: userId,
+      week_start: w.weekStart,
+      days: w.days,
+      locked_kcal: w.lockedKcal,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'user_id,week_start' }
+  )
+}
+
+export async function saveTrainingWeek(
+  input: TrainingWeekInput
+): Promise<{ error: string } | { ok: true }> {
+  if (!validWeekInput(input)) return { error: ERR_GUARDAR }
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { error: 'Tu sesión expiró. Vuelve a ingresar.' }
+
+  const { error } = await upsertWeek(supabase, user.id, input)
+  if (error) {
+    console.error('saveTrainingWeek:', error)
+    return { error: ERR_GUARDAR }
+  }
+  revalidatePath('/')
+  return { ok: true }
+}
+
+/**
+ * Guarda la diferencia entreno/descanso. `week` (opcional) es la semana
+ * actual con los días pasados ya congelados: se guarda ANTES de cambiar la
+ * diferencia.
+ */
+export async function saveTrainDiff(
+  diff: number,
+  week: TrainingWeekInput | null
+): Promise<{ error: string } | { ok: true }> {
+  if (!Number.isInteger(diff) || diff < 0 || diff > 800 || diff % 50 !== 0) {
+    return { error: ERR_GUARDAR }
+  }
+  if (week && !validWeekInput(week)) return { error: ERR_GUARDAR }
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { error: 'Tu sesión expiró. Vuelve a ingresar.' }
+
+  if (week) {
+    const { error } = await upsertWeek(supabase, user.id, week)
+    if (error) {
+      console.error('saveTrainDiff: upsert de training_weeks falló:', error)
+      return { error: ERR_GUARDAR }
+    }
+  }
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({ train_kcal_diff: diff })
+    .eq('id', user.id)
+    .select('id')
+  if (error || !data?.length) {
+    console.error('saveTrainDiff: update de profiles falló:', error ?? '0 filas actualizadas')
+    return { error: ERR_GUARDAR }
+  }
+  revalidatePath('/')
+  return { ok: true }
+}

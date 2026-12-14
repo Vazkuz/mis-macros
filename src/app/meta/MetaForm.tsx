@@ -5,7 +5,10 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { saveMeta } from '@/app/actions'
 import Toast, { useToast } from '@/components/Toast'
-import type { ProfileData } from '@/lib/profile'
+import { goalsInputFrom, type ProfileData } from '@/lib/profile'
+import { useTrainingWeeks } from '@/lib/useTrainingWeeks'
+import { planWeek, weekStartOf, type TrainingWeek } from '@/lib/weekPlan'
+import WeekCard from './WeekCard'
 import {
   ERR_PESO_META,
   WEIGHT_GOAL_MAX,
@@ -82,10 +85,15 @@ const optState = (on: boolean) => (on ? 'border-acc bg-acc-soft' : 'border-line 
 export default function MetaForm({
   initial,
   lastMeasurement,
+  weeks,
+  today,
   footer,
 }: {
   initial: MetaProfile
   lastMeasurement: { weightKg: number; measuredOn: string } | null
+  /** Filas de training_weeks del usuario. */
+  weeks: TrainingWeek[]
+  today: string
   footer?: React.ReactNode
 }) {
   const router = useRouter()
@@ -111,6 +119,17 @@ export default function MetaForm({
       }),
     [form, weightKg, initial.proteinPerKg, initial.fatPerKg]
   )
+
+  // Plan semanal. Se muestra con la meta del formulario (en vivo), pero los
+  // días pasados se congelan con la meta GUARDADA.
+  const training = useTrainingWeeks(weeks, initial.trainKcalDiff, toast.show)
+  const savedM = useMemo(
+    () => computeGoals(goalsInputFrom(initial, lastMeasurement))?.kcal ?? null,
+    [initial, lastMeasurement]
+  )
+  const currentPlan = goals
+    ? planWeek(goals.kcal, training.diff, training.weekFor(weekStartOf(today)))
+    : null
 
   const healthyRange = healthyWeightRange(parseNum(form.height))
 
@@ -192,16 +211,23 @@ export default function MetaForm({
 
   return (
     <div className="flex flex-col gap-3.5 min-[900px]:grid min-[900px]:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] min-[900px]:items-start min-[900px]:gap-5">
-      {/* Resultado: arriba en móvil, a la izquierda y sticky desde 900px. */}
-      <div className="flex min-w-0 flex-col gap-3.5 min-[900px]:sticky min-[900px]:top-[90px]">
+      {/* Resultado y semana: arriba en móvil, a la izquierda desde 900px (sin
+          sticky: con la tarjeta de la semana ya no entra en pantallas bajas). */}
+      <div className="flex min-w-0 flex-col gap-3.5">
         <div className="flex flex-col gap-2.5 rounded-2xl bg-ink p-4 text-white" aria-live="polite">
-          <p className="text-[13px] font-semibold text-disabled">Tu meta diaria</p>
+          <p className="text-[13px] font-semibold text-disabled">Tu meta diaria · promedio</p>
           {goals ? (
             <>
               <p className="num text-5xl leading-none">
                 {fmt(goals.kcal)}{' '}
                 <span className="text-lg font-medium text-disabled">kcal</span>
               </p>
+              {currentPlan && (
+                <div className="flex justify-between gap-2 text-sm text-disabled">
+                  <span>Descanso {fmt(currentPlan.rest)}</span>
+                  <span>Entreno {fmt(currentPlan.train)}</span>
+                </div>
+              )}
               <div className="text-sm">
                 <Line label="Metabolismo basal" value={`${fmt(goals.bmr)} kcal`} />
                 <Line label={`× actividad (${goals.factor})`} value={`${fmt(goals.tdee)} kcal`} />
@@ -244,6 +270,16 @@ export default function MetaForm({
             <p className="text-[15px] leading-snug">Completa tus datos para calcular tu meta</p>
           )}
         </div>
+
+        <WeekCard
+          today={today}
+          goals={goals}
+          rows={training.rows}
+          diff={training.diff}
+          weekFor={training.weekFor}
+          onToggle={(start, i) => training.toggleDay(start, i, savedM, today)}
+          onDiff={(d) => training.changeDiff(d, savedM, today)}
+        />
 
         {goals?.warnings.map((w) => (
           <p key={w} className="rounded-[10px] bg-warn-bg px-3 py-2.5 text-sm text-warn">

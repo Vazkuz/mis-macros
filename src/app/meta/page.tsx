@@ -1,6 +1,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { signOut } from '@/app/actions'
-import { loadProfileAndWeight } from '@/lib/profile'
+import { loadProfileAndWeight, loadTrainingWeeks } from '@/lib/profile'
+import { todayLima } from '@/lib/metas'
 import MetaForm from './MetaForm'
 
 export default async function Page() {
@@ -9,7 +10,10 @@ export default async function Page() {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const { profile, lastWeight } = await loadProfileAndWeight(supabase, user?.id ?? '')
+  const [{ profile, lastWeight }, weeks] = await Promise.all([
+    loadProfileAndWeight(supabase, user?.id ?? ''),
+    loadTrainingWeeks(supabase, user?.id ?? ''),
+  ])
 
   return (
     <>
@@ -18,6 +22,8 @@ export default async function Page() {
       <MetaForm
         initial={profile}
         lastMeasurement={lastWeight}
+        weeks={weeks}
+        today={todayLima()}
         footer={
           <section className="mt-2 flex flex-col gap-3 rounded-2xl border border-line bg-card p-4">
             <div className="flex flex-col gap-0.5">

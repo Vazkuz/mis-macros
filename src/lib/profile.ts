@@ -1,5 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Activity, GoalsInput, Pace, Sex } from '@/lib/metas'
+import {
+  DIFF_DEFAULT,
+  TRAINING_WEEK_SELECT,
+  toTrainingWeek,
+  type TrainingWeek,
+} from '@/lib/weekPlan'
 
 // Carga (servidor) del perfil y la última medición con peso: lo que necesitan
 // /meta y Hoy para computeGoals.
@@ -13,6 +19,8 @@ export type ProfileData = {
   proteinPerKg: number | null
   fatPerKg: number | null
   weightGoalKg: number | null
+  /** Diferencia de kcal entre un día de entreno y uno de descanso. */
+  trainKcalDiff: number
 }
 
 export type LastWeight = { weightKg: number; measuredOn: string } | null
@@ -26,7 +34,7 @@ export async function loadProfileAndWeight(
   const [{ data: p }, { data: w }] = await Promise.all([
     supabase
       .from('profiles')
-      .select('sex, birth_date, height_cm, activity, pace, protein_g_per_kg, fat_g_per_kg, weight_goal_kg')
+      .select('sex, birth_date, height_cm, activity, pace, protein_g_per_kg, fat_g_per_kg, weight_goal_kg, train_kcal_diff')
       .eq('id', userId)
       .maybeSingle(),
     supabase
@@ -49,6 +57,7 @@ export async function loadProfileAndWeight(
       proteinPerKg: num(p?.protein_g_per_kg),
       fatPerKg: num(p?.fat_g_per_kg),
       weightGoalKg: num(p?.weight_goal_kg),
+      trainKcalDiff: num(p?.train_kcal_diff) ?? DIFF_DEFAULT,
     },
     lastWeight: w ? { weightKg: Number(w.weight_kg), measuredOn: String(w.measured_on) } : null,
   }
@@ -65,4 +74,38 @@ export function goalsInputFrom(profile: ProfileData, lastWeight: LastWeight): Go
     proteinPerKg: profile.proteinPerKg,
     fatPerKg: profile.fatPerKg,
   }
+}
+
+/** Todas las semanas de entreno guardadas del usuario (para /meta). */
+export async function loadTrainingWeeks(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<TrainingWeek[]> {
+  const { data, error } = await supabase
+    .from('training_weeks')
+    .select(TRAINING_WEEK_SELECT)
+    .eq('user_id', userId)
+    .order('week_start', { ascending: true })
+  if (error) console.error('loadTrainingWeeks:', error)
+  return (data ?? []).map(toTrainingWeek)
+}
+
+/**
+ * Las filas que hacen falta para resolver la semana `weekStart`: la suya o la
+ * anterior más reciente (resolveWeek decide).
+ */
+export async function loadTrainingWeekFor(
+  supabase: SupabaseClient,
+  userId: string,
+  weekStart: string
+): Promise<TrainingWeek[]> {
+  const { data, error } = await supabase
+    .from('training_weeks')
+    .select(TRAINING_WEEK_SELECT)
+    .eq('user_id', userId)
+    .lte('week_start', weekStart)
+    .order('week_start', { ascending: false })
+    .limit(1)
+  if (error) console.error('loadTrainingWeekFor:', error)
+  return (data ?? []).map(toTrainingWeek)
 }

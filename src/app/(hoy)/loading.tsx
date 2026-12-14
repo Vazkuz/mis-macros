@@ -7,11 +7,12 @@ export default function HoyLoading() {
       <div className={twoCols}>
         <div className="flex flex-col gap-3.5">
           <CardBones>
+            <div className="flex items-center justify-between">
+              <Bone className="h-3 w-20" />
+              <Bone className="h-7 w-24 rounded-full" />
+            </div>
             <div className="flex items-end justify-between">
-              <div className="flex flex-col gap-2">
-                <Bone className="h-3 w-20" />
-                <Bone className="h-8 w-32" />
-              </div>
+              <Bone className="h-8 w-32" />
               <div className="flex flex-col items-end gap-2">
                 <Bone className="h-3 w-16" />
                 <Bone className="h-6 w-16" />

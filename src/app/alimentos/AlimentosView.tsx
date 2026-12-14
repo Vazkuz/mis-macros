@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Search, Trash2, Utensils } from 'lucide-react'
 import {
   FOOD_FILTERS,
@@ -20,10 +21,6 @@ import { useFavorites } from '@/lib/useFavorites'
 import Toast, { useToast } from '@/components/Toast'
 import FavoriteStar from '@/components/FavoriteStar'
 import ConfirmDialog from '@/components/ConfirmDialog'
-import FoodSheet from './FoodSheet'
-
-// Estado del sheet: cerrado, nuevo, o editando un alimento.
-type SheetState = { open: boolean; food: Food | null; seq: number }
 
 export default function AlimentosView({
   foods,
@@ -36,7 +33,7 @@ export default function AlimentosView({
 }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<FoodFilter>('todos')
-  const [sheet, setSheet] = useState<SheetState>({ open: false, food: null, seq: 0 })
+  const router = useRouter()
   const toast = useToast()
   const { favorites, status: favStatus, isFavorite, toggleFavorite } = useFavorites(toast.show)
   const {
@@ -68,12 +65,8 @@ export default function AlimentosView({
     })
   }
 
-  // `seq` cambia en cada apertura para que el formulario arranque limpio.
-  const openSheet = useCallback(
-    (food: Food | null) => setSheet((s) => ({ open: true, food, seq: s.seq + 1 })),
-    []
-  )
-  const openNew = useCallback(() => openSheet(null), [openSheet])
+  // Nuevo alimento: pantalla completa (/alimentos/nuevo).
+  const openNew = useCallback(() => router.push('/alimentos/nuevo'), [router])
   // Solo el admin registra la acción del botón flotante: sin handler, el
   // Shell no muestra el botón en esta pestaña.
   useFabAction(isAdmin ? openNew : null)
@@ -205,14 +198,13 @@ export default function AlimentosView({
                   <div className="flex flex-col items-end gap-0.5">
                     <b className="text-sm whitespace-nowrap">{Math.round(f.kcal)} kcal</b>
                     {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => openSheet(f)}
+                      <Link
+                        href={`/alimentos/${f.id}/editar`}
                         aria-label={`Editar ${f.name}`}
-                        className="min-h-9 cursor-pointer rounded-lg px-1.5 text-[13px] font-semibold text-acc hover:bg-acc-soft"
+                        className="inline-flex min-h-9 items-center rounded-lg px-1.5 text-[13px] font-semibold text-acc hover:bg-acc-soft"
                       >
                         Editar
-                      </button>
+                      </Link>
                     )}
                   </div>
                   <FavoriteStar
@@ -238,16 +230,6 @@ export default function AlimentosView({
           )
         )}
       </section>
-
-      {isAdmin && (
-        <FoodSheet
-          open={sheet.open}
-          food={sheet.food}
-          formKey={sheet.seq}
-          onClose={() => setSheet((s) => ({ ...s, open: false }))}
-          onDone={toast.show}
-        />
-      )}
 
       <ConfirmDialog
         open={confirmDish != null}

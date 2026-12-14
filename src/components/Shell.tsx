@@ -77,7 +77,16 @@ const TABS: Tab[] = [
 ]
 
 // Pantallas sin cabecera, pestañas ni botón flotante.
-const BARE_ROUTES = ['/login', '/activar', '/privacidad', '/agregar', '/platos', '/comida']
+// '/alimentos/' (con barra): solo el formulario de alimento, no la pestaña.
+const BARE_ROUTES = [
+  '/login',
+  '/activar',
+  '/privacidad',
+  '/agregar',
+  '/platos',
+  '/comida',
+  '/alimentos/',
+]
 
 function isActive(pathname: string, href: string) {
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`)

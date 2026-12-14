@@ -26,8 +26,9 @@ Mismo stack que Mis Gastos (`C:\Users\canad\mis-gastos`):
 | `/agregar?meal=…&d=…[&sel=dish:<id>]` | (pantalla completa, sin Shell) | — |
 | `/platos/nuevo?meal=…&d=…` y `/platos/[id][?back=/agregar…]` | (pantalla completa, sin Shell) | — |
 | `/comida/[logId]` | (pantalla completa, sin Shell) | — |
+| `/alimentos/nuevo` y `/alimentos/[id]/editar` | (pantalla completa, sin Shell; solo admin) | — |
 
-El layout vive en `src/components/Shell.tsx`: cabecera con el logo "Mis Macros" (lleva a Hoy), barra de pestañas inferior en móvil que pasa a riel lateral desde 900px, y botón flotante contextual. `/login`, `/activar`, `/privacidad`, `/agregar`, `/platos` y `/comida` se pintan sin Shell (`BARE_ROUTES`).
+El layout vive en `src/components/Shell.tsx`: cabecera con el logo "Mis Macros" (lleva a Hoy), barra de pestañas inferior en móvil que pasa a riel lateral desde 900px, y botón flotante contextual. `/login`, `/activar`, `/privacidad`, `/agregar`, `/platos`, `/comida` y las subrutas `/alimentos/…` (no la pestaña `/alimentos`) se pintan sin Shell (`BARE_ROUTES`).
 
 `/agregar` reemplaza al sheet de agregar: columna con la altura visible (Android: `interactiveWidget: 'resizes-content'` en el viewport raíz; iOS: sigue a `visualViewport`), cabecera fija y solo la lista se desplaza. La lógica optimista de registros vive en `src/lib/useFoodLogs.ts` (la usan Hoy y /agregar).
 
@@ -81,6 +82,10 @@ Los días de entreno comen D kcal más que los de descanso y el **promedio seman
 **/meta:** tarjeta oscura "Tu meta diaria · promedio" con la fila "Descanso 1,880 · Entreno 2,280" (semana actual). Debajo, `src/app/meta/WeekCard.tsx` (`id="semana"`): "‹ 14 – 20 dic ›" (desde la primera semana guardada hasta 4 semanas adelante; las pasadas en solo lectura), grilla de 7 celdas (entreno `bg-train` #1F6B4A con texto blanco, hoy con contorno fino), stepper "Diferencia +400 kcal" y "Descanso bajo tu metabolismo basal" en ámbar si R < TMB. La grilla se muestra con la meta del formulario en vivo; el congelado usa la guardada. Con `/meta#semana` baja a la tarjeta y la resalta con borde ámbar 1.5 s. La columna izquierda ya no es sticky en laptop.
 
 **Hoy:** la tarjeta resumen usa `goalsForDate` del día visto (también días pasados). Arriba a la derecha, pastilla "Entreno" (Dumbbell, `bg-acc-soft text-acc`) o "Descanso" (Moon, `bg-track text-muted`) + chevron → `/meta#semana`.
+
+## Formulario de alimento (admin)
+
+`src/app/alimentos/FoodForm.tsx` es una pantalla completa (ya no un bottom sheet: en Android el sheet con teclado dejaba el campo tapado). Rutas `/alimentos/nuevo` (botón flotante de Alimentos) y `/alimentos/[id]/editar` (botón "Editar" de cada fila); si no eres admin (`isAdmin()`), `redirect('/alimentos')`. Mismo patrón que `/agregar` y `/platos`: `useVisibleViewportStyle`, cabecera fija con ← y título, un único contenedor que se desplaza, y el campo enfocado se centra con `scrollIntoView({ block: 'center' })` al enfocarlo y cada vez que cambia el alto visible (el teclado abre después del foco). "Guardar alimento" / "Guardar cambios" va al final del formulario, no fijo. Al guardar o eliminar (con `ConfirmDialog`): `flashToast` + `router.replace('/alimentos')`. Skeleton compartido en `FoodFormLoading.tsx`. `loadFoodById` en `src/lib/foods.ts`.
 
 ## Archivos clave
 

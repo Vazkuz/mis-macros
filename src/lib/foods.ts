@@ -51,6 +51,13 @@ export async function loadFoods(supabase: SupabaseClient): Promise<Food[]> {
   return all
 }
 
+/** Un alimento por id (null si no existe). */
+export async function loadFoodById(supabase: SupabaseClient, id: string): Promise<Food | null> {
+  const { data, error } = await supabase.from('foods').select(COLUMNS).eq('id', id).maybeSingle()
+  if (error) throw error
+  return data ? toFood(data) : null
+}
+
 const n = (v: unknown) => (v == null || v === '' ? 0 : Number(v))
 
 function toFood(r: Record<string, unknown>): Food {

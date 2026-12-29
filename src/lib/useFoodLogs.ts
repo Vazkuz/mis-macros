@@ -11,6 +11,7 @@ import {
 import type { Food } from '@/lib/foods'
 import { basisFactor, itemsTotals, type Dish } from '@/lib/dishes'
 import { macrosFor, type FoodLog, type Meal } from '@/lib/hoy'
+import { todayLima } from '@/lib/metas'
 
 // Registros del día (food_logs) con actualizaciones optimistas: el cambio se
 // ve al instante, la server action devuelve la fila guardada (con los macros
@@ -41,6 +42,9 @@ export function useFoodLogs(
 ) {
   const [logs, setLogs] = useState<FoodLog[]>(initialLogs)
   const tempSeq = useRef(0)
+  // Lo que se agrega a un día futuro entra como planificado (el servidor
+  // decide lo mismo).
+  const eatenOnAdd = () => date <= todayLima()
 
   const put = (log: FoodLog) => setLogs((ls) => ls.map((l) => (l.id === log.id ? log : l)))
   const withItems = (server: FoodLog, local: FoodLog) =>
@@ -83,7 +87,7 @@ export function useFoodLogs(
     })
   }
 
-  /** Agrega con eaten=true; si ya está en esa comida, suma la cantidad. */
+  /** Agrega como comido (planificado si es un día futuro); si ya está en esa comida, suma la cantidad. */
   function add(food: Food, quantity: number, meal: Meal) {
     const existing = logs.find((l) => l.meal === meal && l.food_id === food.id)
     let optimisticId: string
@@ -102,7 +106,7 @@ export function useFoodLogs(
           items: [],
           food_name: food.name,
           quantity,
-          eaten: true,
+          eaten: eatenOnAdd(),
           ...macrosFor(food, quantity),
           basis: food.basis,
           unit_label: food.unit_label,
@@ -129,7 +133,7 @@ export function useFoodLogs(
     })
   }
 
-  /** Agrega un plato (porciones) con eaten=true; siempre es un registro nuevo. */
+  /** Agrega un plato (porciones), comido o planificado como `add`; siempre es un registro nuevo. */
   function addDish(dish: Dish, portions: number, meal: Meal) {
     const optimisticId = `tmp-${++tempSeq.current}`
     // Solo para mostrar mientras responde el servidor (los triggers calculan
@@ -143,7 +147,7 @@ export function useFoodLogs(
         dish_id: dish.id,
         food_name: dish.name,
         quantity: portions,
-        eaten: true,
+        eaten: eatenOnAdd(),
         ...itemsTotals(dish.items, portions),
         basis: '100g',
         unit_label: 'g',

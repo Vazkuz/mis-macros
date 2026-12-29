@@ -11,6 +11,7 @@ import {
   LOG_SELECT,
   LOG_SELECT_PLAIN,
   isIsoDate,
+  isLoggableDate,
   isMeal,
   toFoodLog,
   type FoodLog,
@@ -268,7 +269,8 @@ export async function addFoodLog(input: {
   quantity: number
 }): Promise<LogResult> {
   const { date, meal, foodId, quantity } = input
-  if (!isIsoDate(date) || date > todayLima()) return { error: 'Fecha inválida.' }
+  const today = todayLima()
+  if (!isLoggableDate(date, today)) return { error: 'Fecha inválida.' }
   if (!isMeal(meal)) return { error: 'Elige una comida.' }
   if (!foodId) return { error: 'Elige un alimento.' }
   if (!Number.isFinite(quantity) || quantity <= 0 || quantity > MAX_QTY) {
@@ -304,7 +306,7 @@ export async function addFoodLog(input: {
     : await selectLog((cols) =>
         supabase
           .from('food_logs')
-          .insert({ log_date: date, meal, food_id: foodId, quantity, eaten: true })
+          .insert({ log_date: date, meal, food_id: foodId, quantity, eaten: date <= today })
           .select(cols)
           .single()
       )
@@ -337,7 +339,14 @@ export async function updateFoodLogQuantity(id: string, quantity: number): Promi
 export async function setFoodLogEaten(id: string, eaten: boolean): Promise<LogResult> {
   const supabase = await createClient()
   const { data, error } = await selectLog((cols) =>
-    supabase.from('food_logs').update({ eaten }).eq('id', id).select(cols).single()
+    supabase
+      .from('food_logs')
+      .update({ eaten })
+      .eq('id', id)
+      // Un día futuro no se marca: queda planificado hasta que llegue.
+      .lte('log_date', todayLima())
+      .select(cols)
+      .single()
   )
   if (error || !data) {
     console.error('setFoodLogEaten falló:', error)
@@ -367,7 +376,8 @@ export async function addDishLog(input: {
   portions: number
 }): Promise<LogResult> {
   const { date, meal, dishId, portions } = input
-  if (!isIsoDate(date) || date > todayLima()) return { error: 'Fecha inválida.' }
+  const today = todayLima()
+  if (!isLoggableDate(date, today)) return { error: 'Fecha inválida.' }
   if (!isMeal(meal)) return { error: 'Elige una comida.' }
   if (!dishId) return { error: 'Elige un plato.' }
   if (!Number.isFinite(portions) || portions <= 0 || portions > 1000) {
@@ -380,8 +390,9 @@ export async function addDishLog(input: {
     p_log_date: date,
     p_meal: meal,
     p_portions: portions,
-    // Igual que un alimento agregado desde /agregar: entra como comido.
-    p_eaten: true,
+    // Igual que un alimento agregado desde /agregar: comido, salvo en un
+    // día futuro (planificado).
+    p_eaten: date <= today,
   })
   if (error || logId == null) {
     console.error('add_dish_to_log falló:', error)

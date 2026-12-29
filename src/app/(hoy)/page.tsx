@@ -2,7 +2,8 @@ import { createClient } from '@/utils/supabase/server'
 import { computeGoals, todayLima } from '@/lib/metas'
 import { goalsInputFrom, loadProfileAndWeight, loadTrainingWeekFor } from '@/lib/profile'
 import { goalsForDate, resolveWeek, weekDates, weekStartOf } from '@/lib/weekPlan'
-import { hourLima, isIsoDate, isMeal, mealForHour } from '@/lib/hoy'
+import { redirect } from 'next/navigation'
+import { hourLima, isLoggableDate, isMeal, mealForHour } from '@/lib/hoy'
 import { loadLogs } from '@/lib/loadLogs'
 import HoyView from './HoyView'
 
@@ -13,8 +14,10 @@ export default async function Hoy({
 }) {
   const { d, meal, open } = await searchParams
   const today = todayLima()
-  // ?d=YYYY-MM-DD; nunca un día futuro.
-  const date = isIsoDate(d) && d <= today ? d : today
+  // ?d=YYYY-MM-DD: cualquier pasado y hasta hoy + 30. Inválida o más allá →
+  // Hoy (fuera de try/catch: redirect lanza).
+  if (d !== undefined && !isLoggableDate(d, today)) redirect('/')
+  const date = d ?? today
 
   const supabase = await createClient()
   const {
@@ -40,6 +43,7 @@ export default async function Hoy({
       key={date}
       date={date}
       isToday={date === today}
+      isFuture={date > today}
       initialLogs={logs ?? []}
       loadError={logs === null}
       goals={dayGoals}

@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { createClient } from '@/utils/supabase/server'
 import { isAdmin } from '@/lib/auth'
 import { todayLima } from '@/lib/metas'
-import { hourLima, isIsoDate, isMeal, mealForHour } from '@/lib/hoy'
+import { hourLima, isLoggableDate, isMeal, mealForHour } from '@/lib/hoy'
 import { loadLogs } from '@/lib/loadLogs'
 import AgregarView from './AgregarView'
 
@@ -18,7 +18,8 @@ export default async function AgregarPage({
 }) {
   const { d, meal, sel, q } = await searchParams
   const today = todayLima()
-  const date = isIsoDate(d) && d <= today ? d : today
+  // Pasado o hasta hoy + 30 (los días futuros entran como planificado).
+  const date = isLoggableDate(d, today) ? d : today
   const initialMeal = isMeal(meal) ? meal : mealForHour(hourLima())
 
   const supabase = await createClient()

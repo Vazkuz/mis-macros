@@ -107,14 +107,15 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-[900px]:pl-[104px]">
       <div className="mx-auto min-h-screen max-w-[520px] pb-[calc(84px+env(safe-area-inset-bottom))] min-[900px]:max-w-[1180px] min-[900px]:pb-8">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-line bg-card px-4 py-2.5">
+        <header className="group/header sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-line bg-card px-4 py-2.5">
           <Link
             href="/"
             aria-label="Mis Macros, ir a Hoy"
             className="flex min-h-11 items-center gap-2 text-lg font-bold"
           >
             <MacroDonut size={26} />
-            <span className="num">Mis Macros</span>
+            {/* Con el botón "Hoy" en la fecha, en pantallas muy angostas solo queda el ícono. */}
+            <span className="num max-[389px]:group-has-[[data-hoy]]/header:hidden">Mis Macros</span>
           </Link>
           {/* Selector de fecha solo en Hoy. Suspense: usa useSearchParams. */}
           {pathname === '/' && (

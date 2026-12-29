@@ -28,6 +28,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString('es-PE')
 export default function HoyView({
   date,
   isToday,
+  isFuture,
   initialLogs,
   loadError,
   goals,
@@ -37,6 +38,8 @@ export default function HoyView({
 }: {
   date: string
   isToday: boolean
+  /** Día futuro: todo queda planificado y el círculo no se puede marcar. */
+  isFuture: boolean
   initialLogs: FoodLog[]
   loadError: boolean
   /** Meta de ESTE día (plan semanal). */
@@ -168,7 +171,9 @@ export default function HoyView({
             <p className="text-xs text-muted">
               {totals.planned > 0
                 ? `+${fmt(totals.planned)} kcal planificadas sin marcar`
-                : 'Todo lo registrado está marcado como comido'}
+                : isFuture
+                  ? 'Aún no hay nada planificado para este día'
+                  : 'Todo lo registrado está marcado como comido'}
             </p>
 
             <div className="grid grid-cols-3 gap-3">
@@ -268,6 +273,7 @@ export default function HoyView({
                     onOpen={() => setOpenId((id) => (id === log.id ? null : log.id))}
                     favorite={fav.on}
                     onFavorite={fav.toggle}
+                    canToggle={!isFuture}
                     onToggle={() => toggle(log)}
                     onQty={(q) => changeQty(log, q)}
                     onDelete={() => removeWithToast(log)}
@@ -285,7 +291,11 @@ export default function HoyView({
             <span>
               {mealLogs.length} {mealLogs.length === 1 ? 'alimento' : 'alimentos'}
             </span>
-            <span className="text-right">Toca el círculo para marcar como comido</span>
+            <span className="text-right">
+              {isFuture
+                ? 'Podrás marcarlo como comido ese día'
+                : 'Toca el círculo para marcar como comido'}
+            </span>
           </div>
         </section>
       </div>
@@ -310,6 +320,7 @@ function LogRow({
   onOpen,
   favorite,
   onFavorite,
+  canToggle,
   onToggle,
   onQty,
   onDelete,
@@ -320,6 +331,8 @@ function LogRow({
   favorite: boolean
   /** null si el alimento ya no existe (food_id null): no hay estrella. */
   onFavorite: (() => void) | null
+  /** false en días futuros: el círculo queda atenuado hasta que llegue ese día. */
+  canToggle: boolean
   onToggle: () => void
   onQty: (q: number) => void
   onDelete: () => void
@@ -380,8 +393,11 @@ function LogRow({
             e.stopPropagation()
             onToggle()
           }}
-          disabled={pending}
-          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] disabled:cursor-wait"
+          disabled={pending || !canToggle}
+          title={canToggle ? undefined : 'Podrás marcarlo como comido ese día'}
+          className={`inline-flex h-11 w-11 items-center justify-center rounded-[10px] ${
+            canToggle ? 'cursor-pointer disabled:cursor-wait' : 'cursor-not-allowed opacity-40'
+          }`}
         >
           <span
             className={`inline-flex h-6 w-6 items-center justify-center rounded-full border-2 ${

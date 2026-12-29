@@ -52,6 +52,13 @@ export function addDays(iso: string, days: number): string {
   return d.toISOString().slice(0, 10)
 }
 
+/** Días hacia adelante que se pueden ver y planificar en Hoy. */
+export const MAX_DAYS_AHEAD = 30
+
+/** ¿Fecha válida para registrar comida? Cualquier pasado, hasta hoy + 30. */
+export const isLoggableDate = (s: unknown, today: string): s is string =>
+  isIsoDate(s) && s <= addDays(today, MAX_DAYS_AHEAD)
+
 const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 
 /** 'YYYY-MM-DD' → "Vie 14/11". */

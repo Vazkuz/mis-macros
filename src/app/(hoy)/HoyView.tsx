@@ -201,6 +201,7 @@ export default function HoyView({
               ).map(([label, value, planned, target, color, planColor]) => {
                 const bar = barParts(value, planned, target)
                 const plan = Math.round(planned)
+                // Pasarse de proteína no es malo: esa barra nunca va en rojo.
                 return (
                   <div key={label} className="flex min-w-0 flex-col gap-1.5">
                     <b className="text-[13px]">{label}</b>
@@ -209,7 +210,7 @@ export default function HoyView({
                       aria-hidden="true"
                     >
                       <div
-                        className={`h-full ${bar.over ? 'bg-danger' : color}`}
+                        className={`h-full ${bar.over && label !== 'Proteína' ? 'bg-danger' : color}`}
                         style={{ width: `${bar.eatenPct}%` }}
                       />
                       <div className={`h-full ${planColor}`} style={{ width: `${bar.plannedPct}%` }} />

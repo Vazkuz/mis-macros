@@ -25,6 +25,16 @@ import { useDishes } from '@/lib/useDishes'
 
 const fmt = (n: number) => Math.round(n).toLocaleString('es-PE')
 
+/** Tramos de una barra (kcal o macro): comido y, a continuación, planificado
+    sin pasar del 100%. `over` (rojo) solo si lo COMIDO pasa la meta. */
+function barParts(eaten: number, planned: number, target: number | undefined) {
+  const goal = target ?? 0
+  const eatenPct = goal > 0 ? Math.min(100, (eaten / goal) * 100) : 0
+  const plannedPct =
+    goal > 0 ? Math.max(0, Math.min(100 - eatenPct, (planned / goal) * 100)) : 0
+  return { over: target != null && eaten > target, eatenPct, plannedPct }
+}
+
 export default function HoyView({
   date,
   isToday,
@@ -80,6 +90,10 @@ export default function HoyView({
     let p = 0
     let c = 0
     let g = 0
+    // Macros planificados (sin marcar como comidos).
+    let pPlan = 0
+    let cPlan = 0
+    let gPlan = 0
     const perMeal: Record<Meal, number> = { desayuno: 0, almuerzo: 0, snack: 0, cena: 0 }
     for (const l of logs) {
       perMeal[l.meal] += l.kcal
@@ -90,9 +104,12 @@ export default function HoyView({
         g += l.fat
       } else {
         planned += l.kcal
+        pPlan += l.protein
+        cPlan += l.carbs
+        gPlan += l.fat
       }
     }
-    return { eaten, planned, p, c, g, perMeal }
+    return { eaten, planned, p, c, g, pPlan, cPlan, gPlan, perMeal }
   }, [logs])
 
   const mealLogs = logs.filter((l) => l.meal === meal)
@@ -103,10 +120,7 @@ export default function HoyView({
 
   // ---------- Render ----------
   const goal = goals?.kcal ?? 0
-  const over = goals != null && totals.eaten > goal
-  const eatenPct = goal > 0 ? Math.min(100, (totals.eaten / goal) * 100) : 0
-  const plannedPct =
-    goal > 0 ? Math.max(0, Math.min(100 - eatenPct, (totals.planned / goal) * 100)) : 0
+  const { over, eatenPct, plannedPct } = barParts(totals.eaten, totals.planned, goals?.kcal)
 
   return (
     <>
@@ -179,25 +193,42 @@ export default function HoyView({
             <div className="grid grid-cols-3 gap-3">
               {(
                 [
-                  ['Proteína', totals.p, goals?.protein, 'bg-prot'],
-                  ['Carbos', totals.c, goals?.carbs, 'bg-carb'],
-                  ['Grasa', totals.g, goals?.fat, 'bg-fat'],
+                  // /35 ≈ la opacidad de bg-acc-plan (kcal) sobre bg-track.
+                  ['Proteína', totals.p, totals.pPlan, goals?.protein, 'bg-prot', 'bg-prot/35'],
+                  ['Carbos', totals.c, totals.cPlan, goals?.carbs, 'bg-carb', 'bg-carb/35'],
+                  ['Grasa', totals.g, totals.gPlan, goals?.fat, 'bg-fat', 'bg-fat/35'],
                 ] as const
-              ).map(([label, value, target, color]) => (
-                <div key={label} className="flex min-w-0 flex-col gap-1.5">
-                  <b className="text-[13px]">{label}</b>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-track">
+              ).map(([label, value, planned, target, color, planColor]) => {
+                const bar = barParts(value, planned, target)
+                const plan = Math.round(planned)
+                return (
+                  <div key={label} className="flex min-w-0 flex-col gap-1.5">
+                    <b className="text-[13px]">{label}</b>
                     <div
-                      className={`h-full rounded-full ${color}`}
-                      style={{ width: target ? `${Math.min(100, (value / target) * 100)}%` : 0 }}
-                    />
+                      className="flex h-1.5 overflow-hidden rounded-full bg-track"
+                      aria-hidden="true"
+                    >
+                      <div
+                        className={`h-full ${bar.over ? 'bg-danger' : color}`}
+                        style={{ width: `${bar.eatenPct}%` }}
+                      />
+                      <div className={`h-full ${planColor}`} style={{ width: `${bar.plannedPct}%` }} />
+                    </div>
+                    <span className="flex flex-wrap gap-x-1 text-xs text-muted">
+                      <span className="whitespace-nowrap">
+                        {Math.round(value)}
+                        {target != null ? ` / ${target}` : ''} g
+                      </span>
+                      {plan > 0 && (
+                        <span className="whitespace-nowrap opacity-70">
+                          +{plan}
+                          <span className="sr-only"> g planificados</span>
+                        </span>
+                      )}
+                    </span>
                   </div>
-                  <span className="text-xs text-muted">
-                    {Math.round(value)}
-                    {target != null ? ` / ${target}` : ''} g
-                  </span>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </section>
 

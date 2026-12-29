@@ -38,6 +38,8 @@ En `/agregar`, a la derecha del buscador va el filtro ★ "Destacados" (recordad
 
 **Filas de Hoy** (`LogRow` en `HoyView.tsx`): círculo comido/planificado | nombre y debajo "150 g · 195 kcal" ("1 unidad" / "2 unidades" si `basis='unit'`) | Pencil, Star y Trash2 grises en un bloque de ancho fijo (108px; si `food_id` es null, la estrella deja su hueco). Tocar la fila despliega 3 pastillas Proteína/Carbos/Grasa (gramos enteros, `bg-prot-bg`/`bg-carb-bg`/`bg-fat-bg`), una fila abierta a la vez. El lápiz vuelve la cantidad un input de 16px con ✓ verde (Enter/✓ guarda con `changeQty`; Escape o tocar fuera cancela; las kcal se recalculan en vivo).
 
+**Días en Hoy** (`?d=YYYY-MM-DD`, cabecera `src/components/HeaderDate.tsx`): cualquier día pasado y **hasta hoy + 30** (`MAX_DAYS_AHEAD` e `isLoggableDate(d, today)` en `src/lib/hoy.ts`, con `todayLima()`). En el servidor, una `?d=` inválida o posterior a hoy + 30 redirige a `/`; `/agregar` en ese caso usa hoy. La flecha → llega hasta hoy + 30. Encabezado: "Mañana" para hoy + 1 y "Dom 15/11" para el resto. Fuera de hoy (pasado o futuro) aparece a la izquierda de la fecha una pastilla "Hoy" (`data-hoy`) que vuelve a `/`; con ella, en pantallas < 390px la cabecera oculta el texto "Mis Macros" y deja solo el ícono. **Días futuros:** todo lo que se agrega entra como **planificado** (`eaten: false`; platos con `p_eaten: false`): lo deciden `addFoodLog`/`addDishLog` en el servidor y el optimista de `useFoodLogs` (si se suma a un registro existente, conserva su estado). El círculo de comido/planificado queda deshabilitado y atenuado (`canToggle` en `LogRow`, ayuda "Podrás marcarlo como comido ese día", también al pie de la lista) hasta que llegue ese día; `setFoodLogEaten` solo actualiza filas con `log_date <= hoy`. Cantidad, estrella, borrar y editar ingredientes funcionan igual. En la tarjeta resumen "Comido" sale en 0, lo planificado en el tono claro y, si no hay nada, "Aún no hay nada planificado para este día".
+
 ## Platos propios
 
 **Tablas** (solo las ve su dueño):
@@ -81,7 +83,7 @@ Los días de entreno comen D kcal más que los de descanso y el **promedio seman
 
 **/meta:** tarjeta oscura "Tu meta diaria · promedio" con la fila "Descanso 1,880 · Entreno 2,280" (semana actual). Debajo, `src/app/meta/WeekCard.tsx` (`id="semana"`): "‹ 14 – 20 dic ›" (desde la primera semana guardada hasta 4 semanas adelante; las pasadas en solo lectura), grilla de 7 celdas (entreno `bg-train` #1F6B4A con texto blanco, hoy con contorno fino), stepper "Diferencia +400 kcal" y "Descanso bajo tu metabolismo basal" en ámbar si R < TMB. La grilla se muestra con la meta del formulario en vivo; el congelado usa la guardada. Con `/meta#semana` baja a la tarjeta y la resalta con borde ámbar 1.5 s. La columna izquierda ya no es sticky en laptop.
 
-**Hoy:** la tarjeta resumen usa `goalsForDate` del día visto (también días pasados). Arriba a la derecha, pastilla "Entreno" (Dumbbell, `bg-acc-soft text-acc`) o "Descanso" (Moon, `bg-track text-muted`) + chevron → `/meta#semana`.
+**Hoy:** la tarjeta resumen usa `goalsForDate` del día visto (también días pasados y futuros; una semana futura sin fila usa el patrón de la anterior, vía `resolveWeek`). Arriba a la derecha, pastilla "Entreno" (Dumbbell, `bg-acc-soft text-acc`) o "Descanso" (Moon, `bg-track text-muted`) + chevron → `/meta#semana`.
 
 ## Formulario de alimento (admin)
 
